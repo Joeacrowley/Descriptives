@@ -26,6 +26,23 @@
 source(here::here("dtab", "dev", "crosstab_examples.R"))
 
 
+# ---- helper: formatting an SE ------------------------------------------------------
+# se change: an SE to one more decimal place than its estimate, so a small
+# SE doesn't round to 0 - e.g. a %'s SE as 1.2, a mean's as 0.02.
+# (format_statistic() rounds the estimates themselves.)
+
+format_se <- function(x, stat_code) {
+  case_when(
+    is.na(x) ~ NA_character_,
+    stat_code %in% c("perc", "w_perc")   ~ sprintf("%.1f", 100 * x),
+    stat_code %in% c("count", "w_count") ~ formatC(x, digits = 1, big.mark = ",", format = "f"),
+    # Everything else is in the outcome's own units: estimates to 1 decimal
+    # place, so SEs to 2.
+    TRUE                                 ~ formatC(x, digits = 2, big.mark = ",", format = "f")
+  )
+}
+
+
 # ---- step 1: the column key, and the columns table ------------------------------
 
 create_column_header_ids <- function(stats) {
@@ -143,6 +160,16 @@ pivot_calc_stats_to_long <- function(stats, show_n = FALSE) {
                               format_statistic(estimate_upp, stat)))
   }
 
+  # se change: standard errors, if asked for (conf = "se" - calc_stats()
+  # gives an SE or a CI, never both).
+  ses <- NULL
+  if ("estimate_se" %in% names(stats)) {
+    ses <- stats %>%
+      filter(!is.na(estimate_se)) %>%
+      transmute(multicode_group, o_cat, stat, row_kind = "se", column,
+                value = format_se(estimate_se, stat))
+  }
+
   # Sig. diff letters. Total has none, so its cells stay empty.
   sig_diffs <- NULL
   if ("sig_diff" %in% names(stats)) {
@@ -229,7 +256,8 @@ pivot_calc_stats_to_long <- function(stats, show_n = FALSE) {
 
   # 2b. Stacked into one list of cells.
   # p-value change: p_values added.
-  cells <- bind_rows(estimates, cis, sig_diffs, ns, p_values, bases)
+  # se change: ses added.
+  cells <- bind_rows(estimates, cis, ses, sig_diffs, ns, p_values, bases)
 
   # 2c. Check: one value per cell. More would mean two calc_stats() rows
   #     landed in the same place, e.g. two different bases for one variable
@@ -292,7 +320,8 @@ pivot_calc_stats_to_wide <- function(stats, cells, columns) {
       key_category = case_when(row_kind == "title" ~ -Inf,
                                row_kind == "base"  ~ Inf,
                                TRUE                ~ cat_order),
-      key_kind     = factor(row_kind, levels = c("title", "estimate", "ci", "sig", "n",
+      # se change: "se" after "ci" (a table has one or the other).
+      key_kind     = factor(row_kind, levels = c("title", "estimate", "ci", "se", "sig", "n",
                                                  "bases_title", "base"))) %>%
     arrange(key_section,
             key_variable,
@@ -325,6 +354,7 @@ pivot_calc_stats_to_wide <- function(stats, cells, columns) {
       Statistics = case_when(
         row_kind == "estimate" ~ tidy_statistic_description(tibble(stat = stat))$Statistics,
         row_kind == "ci"       ~ "95% CI",
+        row_kind == "se"       ~ "SE",          # se change
         row_kind == "sig"      ~ "Sig. diff",
         # n change: "n", explained in a note (reshape_calc_stats()).
         row_kind == "n"        ~ "n"))
@@ -503,7 +533,8 @@ reshape_calc_stats_summary <- function(stats) {
 
   # Or the SE, if that's what was asked for.
   if ("estimate_se" %in% names(stats)) {
-    rows <- rows %>% mutate(SE = format_statistic(estimate_se, stat))
+    # se change: format_se(), not format_statistic().
+    rows <- rows %>% mutate(SE = format_se(estimate_se, stat))
   }
 
   # S4. A title row for each categorical variable (multicodes included),

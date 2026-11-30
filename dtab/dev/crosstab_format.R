@@ -161,7 +161,8 @@ format_crosstab_hux <- function(result, title = NULL, notes = NULL,
   header_rows <- rows_of(ht, "header")
   title_row   <- rows_of(ht, "table_title")
   note_rows   <- rows_of(ht, c("note_header", "note"))
-  table_rows  <- rows_of(ht, c("header", "title", "estimate", "ci", "sig", "n",
+  # se change: "se" too.
+  table_rows  <- rows_of(ht, c("header", "title", "estimate", "ci", "se", "sig", "n",
                                "bases_title", "base"))
   shift       <- length(rows_of(ht, c("table_title", "table_title_spacer")))   # rows added on top
 
@@ -192,8 +193,9 @@ format_crosstab_hux <- function(result, title = NULL, notes = NULL,
   huxtable::bold(ht)[header_rows, ] <- TRUE
   huxtable::bold(ht)[rows_of(ht, c("title", "bases_title")), 1] <- TRUE
 
-  # CI, Sig. diff and Unweighted n rows a little lighter than the estimates.
-  huxtable::text_color(ht)[rows_of(ht, c("ci", "sig", "n")), ] <- "grey35"
+  # CI, SE, Sig. diff and n rows a little lighter than the estimates.
+  # se change: "se" added.
+  huxtable::text_color(ht)[rows_of(ht, c("ci", "se", "sig", "n")), ] <- "grey35"
 
   # Bases in italics.
   huxtable::italic(ht)[rows_of(ht, "base"), ] <- TRUE
