@@ -57,10 +57,11 @@
 #'   They're added to `outcomes` if not already there - list them in
 #'   `outcomes` too to control where the question appears.
 #' @param pairwise If `TRUE`, adds `sig_letter`/`sig_diff`/`sig_untested`/
-#'   `sig_method` columns from pairwise significance testing between
-#'   predictor levels. Pairs with too few cases to test (fewer than 10 in a
-#'   group, or fewer than 3 in or out of the category) are skipped and
-#'   listed in `sig_untested`; the rest are still tested.
+#'   `sig_method`/`sig_errors` columns from pairwise significance testing
+#'   between predictor levels. Pairs with too few cases to test (fewer than
+#'   10 in a group, or fewer than 3 in or out of the category), or whose
+#'   test errors, are skipped, listed in `sig_untested`, and their reasons
+#'   kept in `sig_errors`; the rest are still tested.
 #' @param pw_outcome_levels Optional named list restricting which outcome
 #'   categories get pairwise-tested - only used when `pairwise = TRUE`.
 #' @param pw_crit_lev Significance threshold for `sig_diff` flagging when
@@ -85,7 +86,10 @@
 #'   sorting, and, when `pairwise = TRUE`: `sig_letter` (each predictor
 #'   level's letter), `sig_diff` (letters of levels it differs from
 #'   significantly, `"-"` if none), `sig_untested` (letters of levels it
-#'   couldn't be tested against) and `sig_method` (the test used).
+#'   couldn't be tested against), `sig_method` (the test used) and
+#'   `sig_errors` (a list-column: why each of those comparisons couldn't
+#'   run, named by the other level's letter; `NULL` where nothing was
+#'   tested).
 #'
 #' @seealso [pivot_summary()], [pivot_crosstab()],
 #'   [pivot_nested_crosstab()], [pivot_battery()], [make_table()]
@@ -241,7 +245,7 @@ calc_stats <- function(
                 "estimate_low", "estimate_upp", "estimate_ci", "base",
                 "unweighted_n", "table_order", "cat_order", "row_order",
                 "p_method", "p_value", "sig_letter", "sig_diff",
-                "sig_untested", "sig_method")
+                "sig_untested", "sig_method", "sig_errors")
   
   clashes <- intersect(c(outcomes, unlist(predictors)), reserved)
   if (length(clashes) > 0) {

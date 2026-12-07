@@ -149,6 +149,9 @@ merge_prep4 %>%
 #   sig_untested - letters of groups it couldn't be tested against (too few cases)
 #   sig_method   - the test this set uses, even for a group none of whose
 #                  own comparisons could run (sig_untested says which didn't)
+#   sig_errors   - a list-column: for each comparison that couldn't run, the
+#                  reason (safe_ttest()'s message, or "Test failed: ..."),
+#                  named by the other group's letter. Empty if none.
 # Rows with no comparisons at all (method is NA) are left out, as before.
 result <- merge_prep4 %>%   # (added "result <-" so it can be looked at)
   filter(!is.na(method)) %>%
@@ -165,12 +168,52 @@ result <- merge_prep4 %>%   # (added "result <-" so it can be looked at)
     sig_diff     = paste0(sort_letters(comparison_letter[significant]), collapse = ", "),
     sig_untested = paste0(sort_letters(comparison_letter[!tested]),     collapse = ", "),
     sig_method   = first(set_method),
+    # In letter order, like sig_untested.
+    sig_errors   = list(set_names(method[!tested], comparison_letter[!tested])[
+                          sort_letters(comparison_letter[!tested])]),
     .groups = "drop"
   ) %>%
   # Nothing to list: NA rather than "".
   mutate(across(c(sig_diff, sig_untested, sig_method), ~ na_if(.x, ""))) %>%
   select(cross_break, outcome, sig_letter, any_of(p_cats_in_cs_df), o_cat,
-         sig_diff, sig_untested, sig_method, any_of("stat"))
+         sig_diff, sig_untested, sig_method, sig_errors, any_of("stat"))
 
 result %>% filter(o_cat == "DK/REF") %>%   # (look) - the finished rows for DK/REF
-  select(cross_break, outcome, sig_letter, p_cat1, o_cat, sig_diff, sig_untested, sig_method)
+  select(cross_break, outcome, sig_letter, p_cat1, o_cat, sig_diff, sig_untested, sig_method, sig_errors)
+
+result %>% filter(o_cat == "DK/REF", sig_letter %in% c("e", "h")) %>%   # (look) - inside sig_errors for e and h
+  pull(sig_errors) %>%
+  set_names(c("e", "h"))
+
+
+# ---- example: a comparison where the t-test itself errors ------------------------
+# Not a size problem (safe_ttest()'s checks pass), but the test can't run:
+# groups A and B both answer 5 every time, so A vs B has no variation and
+# t.test() stops with "data are essentially constant". C varies.
+# 15 people per group, so every group passes the size checks.
+
+set.seed(2)
+example_data <- tibble(
+  grp = factor(rep(c("A", "B", "C"), each = 15)),
+  y   = c(rep(5, 15), rep(5, 15), round(rnorm(15, mean = 6, sd = 1), 1))
+)
+
+# The pairwise tests: A vs B keeps its row, with no p-value and the error
+# in `method`. A vs C and B vs C still run.
+pw_test_means(outcome = "y", predictor = "grp", data = example_data) %>%   # (look)
+  select(comparison_group_1, comparison_group_2, p.value, method)
+
+# Through calc_stats(): A and B are each tested against C only. Their failed
+# comparison with each other is in sig_untested, and its reason in
+# sig_errors, named by the other group's letter.
+example_stats <- calc_stats(example_data, outcomes = "y", predictors = "grp",
+                            statistics = "mean", pairwise = TRUE)
+
+example_stats %>%   # (look)
+  filter(cross_break != "Total") %>%
+  select(p_cat1, sig_letter, estimate, sig_diff, sig_untested, sig_method, sig_errors)
+
+example_stats %>%   # (look) - inside sig_errors for A, B and C
+  filter(cross_break != "Total") %>%
+  pull(sig_errors) %>%
+  set_names(c("A", "B", "C"))

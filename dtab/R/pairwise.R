@@ -112,12 +112,18 @@ pw_test_cats <- function(outcome, outcome_level, predictor, data,
       mutate(grp = as.numeric(!!sym(predictor_var) == pr[2]),
              out_num = as.numeric(!!sym(outcome) == outcome_level))
 
-    # Test the pair. If safe_ttest() finds it too small to test, keep a
-    # row anyway: no estimate or p-value, and the reason in `method`.
+    # Test the pair. If safe_ttest() finds it too small to test, or the test
+    # itself errors, keep a row anyway: no estimate or p-value, and the
+    # reason in `method`. The size failure's handler comes first: it's an
+    # error too, so the general one would otherwise catch it.
     pair_test <- tryCatch(
       safe_ttest(out_num ~ grp, pair_data, is_categorical = TRUE),
       untestable_comparison = function(e) {
         tibble(estimate = NA_real_, p.value = NA_real_, method = conditionMessage(e))
+      },
+      error = function(e) {
+        tibble(estimate = NA_real_, p.value = NA_real_,
+               method = paste0("Test failed: ", conditionMessage(e)))
       }
     )
 
@@ -221,12 +227,18 @@ pw_test_means <- function(outcome, predictor, data,
       mutate(grp = as.numeric(!!sym(predictor_var) == pr[2]),
              out_val = !!sym(outcome))
 
-    # Test the pair. If safe_ttest() finds it too small to test, keep a
-    # row anyway: no estimate or p-value, and the reason in `method`.
+    # Test the pair. If safe_ttest() finds it too small to test, or the test
+    # itself errors, keep a row anyway: no estimate or p-value, and the
+    # reason in `method`. The size failure's handler comes first: it's an
+    # error too, so the general one would otherwise catch it.
     pair_test <- tryCatch(
       safe_ttest(out_val ~ grp, pair_data, is_categorical = FALSE),
       untestable_comparison = function(e) {
         tibble(estimate = NA_real_, p.value = NA_real_, method = conditionMessage(e))
+      },
+      error = function(e) {
+        tibble(estimate = NA_real_, p.value = NA_real_,
+               method = paste0("Test failed: ", conditionMessage(e)))
       }
     )
 
@@ -386,6 +398,9 @@ merge_p_letters <- function(one_pw_test_set, calc_stats_df, crit_lev = 0.05,
   #   sig_untested - letters of groups it couldn't be tested against (too few cases)
   #   sig_method   - the test this set uses, even for a group none of whose
   #                  own comparisons could run (sig_untested says which didn't)
+  #   sig_errors   - a list-column: for each comparison that couldn't run, the
+  #                  reason (safe_ttest()'s message, or "Test failed: ..."),
+  #                  named by the other group's letter. Empty if none.
   # Rows with no comparisons at all (method is NA) are left out, as before.
   merge_prep4 %>%
     filter(!is.na(method)) %>%
@@ -402,12 +417,15 @@ merge_p_letters <- function(one_pw_test_set, calc_stats_df, crit_lev = 0.05,
       sig_diff     = paste0(sort_letters(comparison_letter[significant]), collapse = ", "),
       sig_untested = paste0(sort_letters(comparison_letter[!tested]),     collapse = ", "),
       sig_method   = first(set_method),
+      # In letter order, like sig_untested.
+      sig_errors   = list(set_names(method[!tested], comparison_letter[!tested])[
+                            sort_letters(comparison_letter[!tested])]),
       .groups = "drop"
     ) %>%
     # Nothing to list: NA rather than "".
     mutate(across(c(sig_diff, sig_untested, sig_method), ~ na_if(.x, ""))) %>%
     select(cross_break, outcome, sig_letter, any_of(p_cats_in_cs_df), o_cat,
-           sig_diff, sig_untested, sig_method, any_of("stat"))
+           sig_diff, sig_untested, sig_method, sig_errors, any_of("stat"))
 }
 
 
@@ -489,17 +507,17 @@ add_pairwise_sig <- function(merged_tables, data, outcomes, predictors, statisti
 
   merged_tables <- add_letters(merged_tables)
 
-  if (is.null(predictors)) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_))
+  if (is.null(predictors)) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_, sig_errors = list(NULL)))
 
   eligible_predictors <- predictors %>% discard(~ length(.x) > 2)
-  if (length(eligible_predictors) == 0) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_))
+  if (length(eligible_predictors) == 0) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_, sig_errors = list(NULL)))
 
   pw_results <- pwtest_over_all_combinations(
     data = data, outcome = outcomes, predictor = eligible_predictors,
     statistics = statistics, all_outcome_levels = pw_outcome_levels, crit_lev = pw_crit_lev
   )
 
-  if (length(pw_results) == 0) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_))
+  if (length(pw_results) == 0) return(merged_tables %>% mutate(sig_diff = NA_character_, sig_untested = NA_character_, sig_method = NA_character_, sig_errors = list(NULL)))
 
   ready_to_merge <- map(pw_results, ~ merge_p_letters(.x, 
                                                       merged_tables, 

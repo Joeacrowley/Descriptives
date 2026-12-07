@@ -52,7 +52,7 @@ utils::globalVariables(c(
   "outcome", "outcome_type", "outer_level", "p.value", "p_adj", "p_cat1",
   "p_cat1_label", "p_cat2", "p_lab1", "p_method", "p_value", "predictor",
   "prop", "quantiles_q25", "quantiles_q75", "question", "ref_group",
-  "row_position", "row_type", "same_bases", "set_method", "sig_diff", "sig_letter",
+  "row_position", "row_type", "same_bases", "set_method", "sig_diff", "sig_errors", "sig_letter",
   "sig_method", "sig_untested", "significant", "stat", "stat_code", "stat_tested",
   "stat_type", "Statistics", "table_order", "tested", "unweighted_n",
   "value", "Variable"
