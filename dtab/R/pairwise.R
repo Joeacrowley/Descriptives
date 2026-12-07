@@ -384,19 +384,24 @@ merge_p_letters <- function(one_pw_test_set, calc_stats_df, crit_lev = 0.05,
   # One row per group (its letter), summing up its comparisons:
   #   sig_diff     - letters of groups it differs from significantly
   #   sig_untested - letters of groups it couldn't be tested against (too few cases)
-  #   sig_method   - the test used for the comparisons that ran
+  #   sig_method   - the test this set uses, even for a group none of whose
+  #                  own comparisons could run (sig_untested says which didn't)
   # Rows with no comparisons at all (method is NA) are left out, as before.
   merge_prep4 %>%
     filter(!is.na(method)) %>%
     mutate(tested      = !is.na(p_value),
-           significant = tested & p_value < crit_lev) %>%
+           significant = tested & p_value < crit_lev,
+           # The test this set uses, from the comparisons that ran. Not yet
+           # grouped, so this looks across the whole set - including for a
+           # group none of whose own comparisons could run.
+           set_method  = paste0(unique(method[tested]), collapse = "; ")) %>%
     group_by(cross_break, sig_letter, outcome, o_cat, predictor, p_cat1, p_cat2, across(any_of("stat"))) %>%
     summarise(
       # Letters in column order. They arrive in the order the comparisons
       # were made, which for a nested set is inner level first (a, d, b).
       sig_diff     = paste0(sort_letters(comparison_letter[significant]), collapse = ", "),
       sig_untested = paste0(sort_letters(comparison_letter[!tested]),     collapse = ", "),
-      sig_method   = paste0(unique(method[tested]), collapse = "; "),
+      sig_method   = first(set_method),
       .groups = "drop"
     ) %>%
     # Nothing to list: NA rather than "".
@@ -516,7 +521,7 @@ add_pairwise_sig <- function(merged_tables, data, outcomes, predictors, statisti
     left_join(tested_stats, by = c("outcome", "stat")) %>%
     mutate(sig_diff = case_when(
       # Couldn't be tested against any other group (too few cases).
-      !is.na(sig_untested) & is.na(sig_method) ~ "n/t",
+      # !is.na(sig_untested) & is.na(sig_method) ~ "n/t",
       cross_break != "Total" & is.na(sig_diff) & stat_tested %in% TRUE ~ "-",
       TRUE ~ sig_diff
     )) %>%

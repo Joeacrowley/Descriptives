@@ -1523,7 +1523,7 @@ test_that("26. an untested p-value (groups under 10) is NaN in pivot_crosstab() 
 })
 
 
-test_that("27. pairwise: a group that can't be tested against any other group gets sig_diff 'n/t'", {
+test_that("27. pairwise: a group that can't be tested against any other group gets sig_diff '-', with the set's test in sig_method", {
   # East has only 2 cases, so it can't be compared with North or South.
   data <- tibble(
     region = factor(c(rep("North", 20), rep("South", 20), rep("East", 2)),
@@ -1536,8 +1536,12 @@ test_that("27. pairwise: a group that can't be tested against any other group ge
   east  <- stats_table %>% filter(p_cat1 == "East")
   north <- stats_table %>% filter(p_cat1 == "North")
 
-  expect_true(all(east$sig_diff == "n/t"))
+  # No significant difference found (none could be run), so "-". Which
+  # comparisons didn't run is in sig_untested; sig_method is still the
+  # test the set used.
+  expect_true(all(east$sig_diff == "-"))
   expect_true(all(east$sig_untested == "a, b"))
+  expect_true(all(east$sig_method == "Welch Two Sample t-test"))
 
   # North was tested against South (different), just not against East.
   expect_true(all(north$sig_diff == "b"))
