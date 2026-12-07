@@ -159,9 +159,8 @@ make_crosstab <- function(questions) {
   notes <- c(
     "Notes",
     "Sig. diff: the letters of the columns, within the same predictor, whose percentage is significantly different from this column's (p < 0.05). Each column's letter is in the Column reference row, and letters restart for each predictor.",
-    "-  Tested against the other columns in its predictor, with no significant difference.",
-    "n/t  Not tested: too few cases. A column needs at least 10 people, and at least 3 who did and 3 who didn't give that answer.",
-    "Where only some comparisons could be tested, the letters cover the tested ones only.",
+    "-  No significant difference found: either the column was tested against the other columns in its predictor and none differed significantly, or it had too few cases to be tested.",
+    "Too few cases: a column needs at least 10 people, and at least 3 who did and 3 who didn't give that answer, to be tested. Comparisons with a column that has too few cases aren't run, so the other columns' letters cover only the comparisons that could be tested.",
     "Predictors with more than 26 columns carry on with aa, ab, ac and so on.",
     "Comparisons use t-tests, with p-values adjusted for multiple comparisons (Benjamini-Hochberg).",
     if (any(stats$suppressed)) paste0("*  Base below ", min_base, ": estimates not shown.")
