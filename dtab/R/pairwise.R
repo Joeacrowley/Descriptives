@@ -344,6 +344,13 @@ merge_p_letters <- function(one_pw_test_set, calc_stats_df, crit_lev = 0.05,
         .after = predictor)
   }) %>% bind_rows()
 
+  # Keep only the columns used from here on. This also keeps the full_join
+  # with letters_match below to the columns meant to match.
+  merge_prep2 <- merge_prep2 %>%
+    select(outcome, nest, predictor, o_cat, any_of("stat"),
+           p_cat1, p_cat2, comparison_pcat1, comparison_pcat2,
+           p_value, method)
+
   not_nested <- merge_prep2 %>% pull(nest) %>% is.na() %>% all
 
   if (not_nested) {
